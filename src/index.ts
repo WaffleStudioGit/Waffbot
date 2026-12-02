@@ -6,7 +6,7 @@ import { createApp } from "./server/app.js";
 async function main(): Promise<void> {
   const config = loadConfig();
   const ha = createHomeAssistantClient({
-    baseUrl: config.haBaseUrl,
+    url: config.haUrl,
     token: config.haToken,
   });
   const groq = config.groqApiKey
@@ -20,9 +20,9 @@ async function main(): Promise<void> {
   });
 
   console.info(
-    `Waffbot listening on http://${config.host}:${config.port} (groq=${groq ? "enabled" : "disabled"})`,
+    `Waffbot listening on http://${config.host}:${config.port} (groq=${groq ? "enabled" : "disabled"}, ha=${ha.configured ? "enabled" : "disabled"}, model=${config.groqModel})`,
   );
-  console.info("POST /v1/chat  { \"message\": \"turn on the lights\" }");
+  console.info('POST /v1/chat  { "message": "turn on the lights" }');
   console.info("GET  /health");
 }
 
