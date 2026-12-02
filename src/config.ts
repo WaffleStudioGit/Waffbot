@@ -38,7 +38,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
 
 export function requireGroqApiKey(config: AppConfig): string {
   if (!config.groqApiKey) {
-    throw new Error("GROQ_API_KEY is required for the Groq chat/tool path");
+    throw new Error(
+      "GROQ_API_KEY is required for the Groq chat/tool path (set via first-boot or .env; never commit real keys)",
+    );
   }
   return config.groqApiKey;
 }
@@ -46,7 +48,7 @@ export function requireGroqApiKey(config: AppConfig): string {
 export function requireHomeAssistant(config: AppConfig): { url: string; token: string } {
   if (!config.haUrl || !config.haToken) {
     throw new Error(
-      "HA_URL and HA_TOKEN are required for Home Assistant light/service calls (HA_BASE_URL also accepted as an alias for HA_URL)",
+      "HA_URL and HA_TOKEN are required for Home Assistant light/service calls (HA_BASE_URL also accepted as an alias for HA_URL; set via first-boot or .env)",
     );
   }
   return { url: config.haUrl, token: config.haToken };
@@ -54,7 +56,9 @@ export function requireHomeAssistant(config: AppConfig): { url: string; token: s
 
 export function requireGoveeApiKey(config: AppConfig): string {
   if (!config.goveeApiKey) {
-    throw new Error("GOVEE_API_KEY is required for Govee light control");
+    throw new Error(
+      "GOVEE_API_KEY is required for Govee light control (set via first-boot or .env; never commit real keys)",
+    );
   }
   return config.goveeApiKey;
 }

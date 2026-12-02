@@ -232,6 +232,6 @@ export async function runLightTool(
     return runHaLightTool(command, deps.ha);
   }
   throw new Error(
-    "GOVEE_API_KEY (preferred) or HA_URL + HA_TOKEN are required to control lights",
+    "No light backend configured. Set GOVEE_API_KEY (preferred) or HA_URL + HA_TOKEN in .env — `npm run dev` will prompt on first boot",
   );
 }

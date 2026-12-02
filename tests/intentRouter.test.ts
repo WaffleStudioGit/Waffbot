@@ -215,6 +215,46 @@ describe("handleChat", () => {
     assert.match(result.reply, /kitchen strip|govee/i);
   });
 
+  it("routes Govee on / off / toggle locally", async () => {
+    const actions: string[] = [];
+    const govee = mockGovee({
+      setPower: async (device, on) => {
+        actions.push(on ? "on" : "off");
+        return {
+          ok: true,
+          sku: device.sku,
+          device: device.device,
+          deviceName: device.deviceName,
+          action: on ? "on" : "off",
+        };
+      },
+      toggle: async (device) => {
+        actions.push("toggle");
+        return {
+          ok: true,
+          sku: device.sku,
+          device: device.device,
+          deviceName: device.deviceName,
+          action: "off",
+        };
+      },
+    });
+    const deps = { govee, ha: mockHa({ configured: false }), groq: null };
+
+    for (const [message, expect] of [
+      ["turn on the kitchen lights", "on"],
+      ["turn off the kitchen lights", "off"],
+      ["toggle the kitchen lights", "toggle"],
+    ] as const) {
+      const result = await handleChat({ message }, deps);
+      assert.equal(result.intent, "lights");
+      assert.equal(result.source, "local");
+      assert.equal(result.details?.backend, "govee");
+      assert.ok(actions.includes(expect), `missing action ${expect}`);
+      assert.match(result.reply, /woof|on it|waffles|tail wag/i);
+    }
+  });
+
   it("falls back to HA when Govee is not configured", async () => {
     let lightCalled: { entityId: string; action: string } | undefined;
     const result = await handleChat(

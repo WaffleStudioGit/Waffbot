@@ -1,6 +1,7 @@
 import type { GoveeClient } from "../clients/govee.js";
 import type { HomeAssistantClient } from "../clients/homeAssistant.js";
 import type { GroqClient } from "../clients/groq.js";
+import { flavorErrorReply } from "../persona.js";
 import { groqLightTools } from "../tools/lightTools.js";
 import {
   parseLightCommand,
@@ -42,7 +43,8 @@ export async function handleChat(
   const message = request.message?.trim() ?? "";
   if (!message) {
     return {
-      reply: "Say something and I'll chase it — lights, reminders, or a harder ask for Groq.",
+      reply:
+        "Woof — say something and I'll chase it: lights, reminders, or a harder ask for Groq.",
       intent: "unknown",
       source: "local",
     };
@@ -69,7 +71,7 @@ export async function handleChat(
     } catch (error) {
       const errMessage = error instanceof Error ? error.message : String(error);
       return {
-        reply: `Couldn't flip those lights: ${errMessage}`,
+        reply: flavorErrorReply(`Couldn't flip those lights — ${errMessage}`),
         intent: "lights",
         source: "local",
         details: {
@@ -95,8 +97,9 @@ export async function handleChat(
 
   if (!deps.groq) {
     return {
-      reply:
-        "That one's above my local tricks, and GROQ_API_KEY isn't set. Add a key to escalate hard asks.",
+      reply: flavorErrorReply(
+        "That one's above my local tricks, and GROQ_API_KEY isn't set. Add it via first-boot (`npm run dev`) or `.env`.",
+      ),
       intent: "unknown",
       source: "local",
       details: { escalated: false, reason: "missing_groq_api_key" },
