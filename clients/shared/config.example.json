@@ -1,0 +1,4 @@
+{
+  "serverUrl": "http://127.0.0.1:8787",
+  "comment": "Point at your Waffbot server. API keys (Groq, Govee, HA) stay on the server — clients only need this URL. For Quest / LAN, bind the server with HOST=0.0.0.0 and use your PC's LAN IP here."
+}

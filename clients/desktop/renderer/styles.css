@@ -1,0 +1,294 @@
+:root {
+  --bg0: #1c1410;
+  --bg1: #2a1f17;
+  --ink: #f6ead7;
+  --muted: #b9a48a;
+  --accent: #e0a45a;
+  --accent-2: #7cb89a;
+  --danger: #d97868;
+  --panel: rgba(255, 240, 214, 0.06);
+  --stroke: rgba(246, 234, 215, 0.12);
+  --font-display: "Segoe UI", "Ubuntu", "Cantarell", sans-serif;
+  --font-body: "Segoe UI", "Ubuntu", "Cantarell", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: radial-gradient(120% 80% at 20% 0%, #3a2a1c 0%, var(--bg0) 55%, #120e0b 100%);
+  color: var(--ink);
+  font-family: var(--font-body);
+  overflow: hidden;
+  user-select: none;
+}
+
+.shell {
+  display: grid;
+  grid-template-rows: auto auto 1fr auto auto auto;
+  height: 100%;
+  gap: 0;
+}
+
+.titlebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), transparent);
+  border-bottom: 1px solid var(--stroke);
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+
+.brand-icon {
+  animation: bob 2.8s ease-in-out infinite;
+}
+
+.window-actions {
+  display: flex;
+  gap: 4px;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+.window-actions button {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.window-actions button:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.presence {
+  padding: 16px 16px 8px;
+  text-align: center;
+}
+
+.clippy-stage {
+  position: relative;
+  display: inline-block;
+  min-height: 120px;
+}
+
+.clippy {
+  width: 96px;
+  height: 96px;
+  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.35));
+  animation: bob 2.8s ease-in-out infinite;
+  transition: transform 180ms ease;
+}
+
+.clippy.talking {
+  animation: talk 0.45s ease-in-out infinite;
+}
+
+.bubble {
+  position: absolute;
+  left: calc(100% - 8px);
+  top: 8px;
+  width: 150px;
+  padding: 10px 12px;
+  border-radius: 14px 14px 14px 4px;
+  background: #fff3df;
+  color: #2a1c12;
+  font-size: 12px;
+  line-height: 1.35;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+  animation: pop-in 280ms ease;
+}
+
+.status {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.status.ok {
+  color: var(--accent-2);
+}
+
+.status.bad {
+  color: var(--danger);
+}
+
+.chat {
+  margin: 0 12px;
+  padding: 10px;
+  overflow-y: auto;
+  border: 1px solid var(--stroke);
+  border-radius: 14px;
+  background: var(--panel);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  user-select: text;
+}
+
+.msg {
+  max-width: 92%;
+  padding: 8px 10px;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.4;
+  white-space: pre-wrap;
+}
+
+.msg.user {
+  align-self: flex-end;
+  background: rgba(224, 164, 90, 0.22);
+  border: 1px solid rgba(224, 164, 90, 0.35);
+}
+
+.msg.bot {
+  align-self: flex-start;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--stroke);
+}
+
+.msg .meta {
+  display: block;
+  margin-top: 4px;
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.quick {
+  display: flex;
+  gap: 8px;
+  padding: 10px 12px 0;
+  overflow-x: auto;
+}
+
+.quick button,
+.composer button,
+.settings button {
+  border: 1px solid var(--stroke);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 8px 12px;
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.quick button:hover,
+.composer button:hover,
+.settings button:hover {
+  border-color: rgba(224, 164, 90, 0.55);
+  background: rgba(224, 164, 90, 0.16);
+}
+
+.composer {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 8px;
+  padding: 10px 12px 8px;
+  -webkit-app-region: no-drag;
+}
+
+.composer input,
+.settings input {
+  width: 100%;
+  border: 1px solid var(--stroke);
+  background: rgba(0, 0, 0, 0.25);
+  color: var(--ink);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 13px;
+  outline: none;
+}
+
+.composer input:focus,
+.settings input:focus {
+  border-color: rgba(224, 164, 90, 0.7);
+}
+
+#btn-send {
+  background: linear-gradient(180deg, #efb56a, #c8883d);
+  color: #1c120a;
+  border: 0;
+  font-weight: 650;
+  min-width: 64px;
+}
+
+.settings {
+  padding: 4px 12px 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.settings summary {
+  cursor: pointer;
+  margin-bottom: 8px;
+}
+
+.settings label {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.hint {
+  margin: 8px 0 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+@keyframes bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes talk {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-2px) scale(1.03);
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (max-width: 360px) {
+  .bubble {
+    position: static;
+    width: auto;
+    margin-top: 8px;
+  }
+}

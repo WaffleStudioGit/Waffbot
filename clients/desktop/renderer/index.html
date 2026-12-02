@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Waffbot</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <header class="titlebar" data-drag>
+        <div class="brand">
+          <img src="../../shared/waffbot.svg" alt="" width="28" height="28" class="brand-icon" />
+          <span>Waffbot</span>
+        </div>
+        <div class="window-actions">
+          <button type="button" id="btn-min" title="Minimize" aria-label="Minimize">─</button>
+          <button type="button" id="btn-hide" title="Hide to tray" aria-label="Hide to tray">×</button>
+        </div>
+      </header>
+
+      <section class="presence" aria-live="polite">
+        <div class="clippy-stage">
+          <img src="../../shared/waffbot.svg" alt="Waffbot" class="clippy" id="clippy" />
+          <div class="bubble" id="bubble">Woof — ready when you are.</div>
+        </div>
+        <p class="status" id="status">Connecting…</p>
+      </section>
+
+      <section class="chat" id="chat" aria-label="Conversation"></section>
+
+      <section class="quick" aria-label="Quick commands">
+        <button type="button" data-cmd="turn on the lights">Lights on</button>
+        <button type="button" data-cmd="turn off the lights">Lights off</button>
+        <button type="button" data-cmd="remind me to stretch in 20 minutes">Reminder</button>
+      </section>
+
+      <form class="composer" id="composer">
+        <input
+          id="message"
+          name="message"
+          type="text"
+          autocomplete="off"
+          placeholder="Ask Waffbot…"
+          aria-label="Message"
+        />
+        <button type="button" id="btn-mic" title="Voice (stub)" aria-label="Voice input">Mic</button>
+        <button type="submit" id="btn-send">Send</button>
+      </form>
+
+      <details class="settings">
+        <summary>Server</summary>
+        <label>
+          Server URL
+          <input id="server-url" type="url" spellcheck="false" />
+        </label>
+        <button type="button" id="btn-save-config">Save</button>
+        <p class="hint">API keys stay on the server. Clients only need this URL.</p>
+      </details>
+    </div>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

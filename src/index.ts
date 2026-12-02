@@ -36,6 +36,10 @@ async function main(): Promise<void> {
   console.info(`Waffbot listening on http://${config.host}:${config.port} (${backends})`);
   console.info('POST /v1/chat  { "message": "turn on the lights" }');
   console.info("GET  /health");
+  console.info(`Clients: http://${config.host}:${config.port}/clients/quest/  (desktop: …/clients/desktop/renderer/)`);
+  if (config.host === "127.0.0.1" || config.host === "localhost") {
+    console.info("Tip: set HOST=0.0.0.0 for Quest / LAN clients.");
+  }
   if (!govee.configured && !ha.configured) {
     console.info(
       "Tip: lights need GOVEE_API_KEY (preferred) or HA_URL + HA_TOKEN — re-run for first-boot prompts if you skipped them.",

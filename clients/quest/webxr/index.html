@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <title>Waffbot · Quest</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div id="ui" class="ui">
+      <header class="hero">
+        <img src="../../shared/waffbot.svg" alt="Waffbot" class="mascot" width="120" height="120" />
+        <h1>Waffbot</h1>
+        <p class="tagline">Floating dog assistant for Meta Quest 3S</p>
+        <p id="status" class="status">Checking server…</p>
+      </header>
+
+      <div id="log" class="log" aria-live="polite"></div>
+
+      <div class="quick">
+        <button type="button" data-cmd="turn on the lights">Lights on</button>
+        <button type="button" data-cmd="turn off the lights">Lights off</button>
+        <button type="button" data-cmd="remind me to take a VR break">Reminder</button>
+      </div>
+
+      <form id="composer" class="composer">
+        <input id="message" type="text" enterkeyhint="send" autocomplete="off" placeholder="Tell Waffbot…" />
+        <button type="submit">Send</button>
+      </form>
+
+      <div class="actions">
+        <button type="button" id="btn-xr" disabled>Enter VR panel</button>
+        <button type="button" id="btn-settings">Server</button>
+      </div>
+
+      <dialog id="settings">
+        <form method="dialog" id="settings-form">
+          <h2>Server URL</h2>
+          <p class="hint">Keys stay on the PC server. On Quest, use your PC LAN IP, e.g. http://192.168.1.20:8787</p>
+          <input id="server-url" type="url" spellcheck="false" />
+          <menu>
+            <button value="cancel">Cancel</button>
+            <button id="btn-save" value="default">Save</button>
+          </menu>
+        </form>
+      </dialog>
+    </div>
+
+    <canvas id="xr-canvas"></canvas>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
