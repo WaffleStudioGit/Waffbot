@@ -4,6 +4,7 @@ export const WAFFBOT_SYSTEM_PROMPT = [
   "Stay warm, slightly playful, and concise — usually one or two short sentences.",
   "Never claim you flipped real switches unless a tool result confirms it.",
   "If something is outside your tools, say so plainly and offer a next step.",
+  "Never invent or echo API keys, tokens, or other secrets.",
 ].join(" ");
 
 export function flavorLocalReply(base: string): string {
@@ -12,6 +13,17 @@ export function flavorLocalReply(base: string): string {
     "On it, human.",
     "Waffles salutes you.",
     "Tail wag confirmed.",
+  ];
+  const pick = tails[Math.abs(hash(base)) % tails.length]!;
+  return `${base} ${pick}`;
+}
+
+/** Friendly, actionable error copy — never include secret values. */
+export function flavorErrorReply(base: string): string {
+  const tails = [
+    "Tail droop — try again when you're ready.",
+    "I'll wait by the door.",
+    "No biscuits until that's sorted.",
   ];
   const pick = tails[Math.abs(hash(base)) % tails.length]!;
   return `${base} ${pick}`;

@@ -1,11 +1,17 @@
 import { loadConfig } from "./config.js";
+import { loadEnvFile } from "./envFile.js";
 import { createGoveeClient } from "./clients/govee.js";
 import { createGroqClient } from "./clients/groq.js";
 import { createHomeAssistantClient } from "./clients/homeAssistant.js";
 import { createApp } from "./server/app.js";
+import { runFirstBoot } from "./setup/firstBoot.js";
 
 async function main(): Promise<void> {
-  const config = loadConfig();
+  loadEnvFile();
+  let config = loadConfig();
+  const boot = await runFirstBoot(config);
+  config = boot.config;
+
   const govee = createGoveeClient({ apiKey: config.goveeApiKey });
   const ha = createHomeAssistantClient({
     url: config.haUrl,
@@ -21,14 +27,28 @@ async function main(): Promise<void> {
     server.listen(config.port, config.host, () => resolve());
   });
 
-  console.info(
-    `Waffbot listening on http://${config.host}:${config.port} (groq=${groq ? "enabled" : "disabled"}, govee=${govee.configured ? "enabled" : "disabled"}, ha=${ha.configured ? "enabled" : "disabled"}, model=${config.groqModel})`,
-  );
+  const backends = [
+    `groq=${groq ? "on" : "off"}`,
+    `govee=${govee.configured ? "on" : "off"}`,
+    `ha=${ha.configured ? "on" : "off"}`,
+  ].join(", ");
+
+  console.info(`Waffbot listening on http://${config.host}:${config.port} (${backends})`);
   console.info('POST /v1/chat  { "message": "turn on the lights" }');
   console.info("GET  /health");
+  if (!govee.configured && !ha.configured) {
+    console.info(
+      "Tip: lights need GOVEE_API_KEY (preferred) or HA_URL + HA_TOKEN — re-run for first-boot prompts if you skipped them.",
+    );
+  }
+  if (!groq) {
+    console.info("Tip: set GROQ_API_KEY to escalate hard asks to Groq.");
+  }
 }
 
 main().catch((error) => {
-  console.error(error);
+  const message = error instanceof Error ? error.message : String(error);
+  // Never dump objects that might contain secrets from mis-wired clients.
+  console.error(`Waffbot failed to start: ${message}`);
   process.exitCode = 1;
 });
