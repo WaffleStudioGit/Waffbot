@@ -2,7 +2,7 @@
 
 Clippy-style local assistant inspired by dog **Waffles**.
 
-Easy intents (lights, reminders) stay on a local always-on server. Hard or unknown asks escalate to **Groq**, which can call Home Assistant tools when configured.
+Easy intents (lights, reminders) stay on a local always-on server. Hard or unknown asks escalate to **Groq**, which can call Govee and/or Home Assistant tools when configured.
 
 ## Architecture
 
@@ -10,29 +10,31 @@ Easy intents (lights, reminders) stay on a local always-on server. Hard or unkno
 Client ──POST /v1/chat──▶ Waffbot server
                               │
                               ├─ Intent router (keyword/pattern)
-                              │    ├─ lights     → Home Assistant REST (or WS)
+                              │    ├─ lights     → Govee Open API (preferred) or HA
                               │    └─ reminders  → in-memory stub
                               │
-                              └─ unknown / hard → Groq chat + HA tools
+                              └─ unknown / hard → Groq chat + light tools
 ```
 
 - **Cloud brain:** Groq (`GROQ_API_KEY`, `GROQ_MODEL`) — not Cursor models, not xAI Grok.
 - **Local body first:** pattern router for easy lights/reminders.
-- **Home Assistant:** real REST client (WebSocket for auth ping / optional service calls) via `HA_URL` + `HA_TOKEN`.
+- **Govee:** first-class light backend via Open API (`GOVEE_API_KEY`) — list devices, on/off/toggle, brightness; match by device name / room.
+- **Home Assistant:** still supported (REST + optional WebSocket) via `HA_URL` + `HA_TOKEN` when Govee is unset or for Groq `control_light`.
 - **Gemini fallback:** later.
 
 ## Requirements
 
 - Node.js 20+
 - Optional: Groq API key for cloud escalation
-- Optional: Home Assistant URL + long-lived access token for lights
+- Optional: Govee API key for smart lights (preferred)
+- Optional: Home Assistant URL + long-lived access token for HA lights
 
 ## Setup
 
 ```bash
 npm install
 cp .env.example .env
-# edit .env — set GROQ_API_KEY and/or HA_URL + HA_TOKEN
+# edit .env — set GOVEE_API_KEY and/or HA_URL + HA_TOKEN, plus GROQ_API_KEY for hard asks
 ```
 
 ### Environment variables
@@ -43,11 +45,23 @@ cp .env.example .env
 | `GROQ_MODEL` | no | `llama-3.3-70b-versatile` | Groq chat/tool model id |
 | `PORT` | no | `8787` | HTTP listen port |
 | `HOST` | no | `127.0.0.1` | Bind address |
-| `HA_URL` | for lights / HA tools | — | Home Assistant base URL, e.g. `http://homeassistant.local:8123` |
-| `HA_TOKEN` | for lights / HA tools | — | Long-lived access token |
+| `GOVEE_API_KEY` | for Govee lights | — | Govee Open API key (never commit) |
+| `HA_URL` | for HA lights / HA tools | — | Home Assistant base URL, e.g. `http://homeassistant.local:8123` |
+| `HA_TOKEN` | for HA lights / HA tools | — | Long-lived access token |
 | `HA_BASE_URL` | alias | — | Accepted as an alias for `HA_URL` |
 
-**Secrets:** never invent or commit real tokens. If the lights path (or a Groq HA tool) runs without `HA_URL`/`HA_TOKEN`, Waffbot fails with a clear error. Hard asks without `GROQ_API_KEY` explain that the key is missing instead of calling Groq.
+**Secrets:** never invent or commit real tokens. Put keys only in `.env` (gitignored).
+
+- Lights prefer **Govee** when `GOVEE_API_KEY` is set.
+- If Govee is unset, lights use **Home Assistant** when `HA_URL` + `HA_TOKEN` are set.
+- If neither light backend is configured, the lights path fails with a clear error naming `GOVEE_API_KEY` / `HA_URL` + `HA_TOKEN`.
+- Hard asks without `GROQ_API_KEY` explain that the key is missing instead of calling Groq.
+
+### Govee API key
+
+1. Open the **Govee Home** app → profile / settings.
+2. Apply for a **Developer API key** (sent to your account email).
+3. Put the key in `GOVEE_API_KEY` in `.env` (gitignored). Do not paste the key into chat.
 
 ### Home Assistant token
 
@@ -88,18 +102,24 @@ Response shape:
 
 ```json
 {
-  "reply": "Lights in the kitchen are on. Woof — done.",
+  "reply": "Turned on Kitchen Strip in the kitchen via Govee. Woof — done.",
   "intent": "lights",
   "source": "local",
-  "details": { "action": "on", "entityId": "light.kitchen", "stub": false, "transport": "rest" }
+  "details": {
+    "action": "on",
+    "entityId": "light.kitchen",
+    "stub": false,
+    "backend": "govee",
+    "transport": "govee"
+  }
 }
 ```
 
 | Intent examples | Source |
 | --- | --- |
-| `turn on the lights`, `lights off`, `toggle kitchen lights` | local (`lights`) → HA |
+| `turn on the lights`, `lights off`, `toggle kitchen lights`, `set bedroom lights to 40%` | local (`lights`) → Govee (or HA) |
 | `remind me to …`, `set a reminder to …` | local (`reminders`) |
-| everything else | Groq when `GROQ_API_KEY` is set (HA `control_light` tool when HA is configured) |
+| everything else | Groq when `GROQ_API_KEY` is set (`control_govee_light` and/or HA `control_light` when configured) |
 
 ## Tests & smoke
 
@@ -108,8 +128,8 @@ npm test
 npm run smoke
 ```
 
-- Unit tests mock Home Assistant and Groq (no live network).
-- `npm run smoke` boots an ephemeral server, checks health + local routing, and **skips** live Groq/HA calls when credentials are unset.
+- Unit tests mock Govee, Home Assistant, and Groq (no live network).
+- `npm run smoke` boots an ephemeral server, checks health + local routing, and **skips** live Groq/Govee/HA calls when credentials are unset.
 
 ## Project layout
 
@@ -119,8 +139,8 @@ src/
   config.ts                env loading
   persona.ts               Waffbot voice
   router/intentRouter.ts   local vs Groq routing
-  tools/                   lights (HA), reminders, Groq HA tool defs
-  clients/                 Groq + Home Assistant (REST/WS)
+  tools/                   lights (Govee/HA), reminders, Groq light tool defs
+  clients/                 Groq + Govee Open API + Home Assistant
   server/app.ts            HTTP API
 tests/                     node:test suites (mocked)
 scripts/smoke.ts           end-to-end smoke (skips live without creds)

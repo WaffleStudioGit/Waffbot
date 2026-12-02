@@ -5,6 +5,7 @@ export type AppConfig = {
   groqModel: string;
   haUrl: string | undefined;
   haToken: string | undefined;
+  goveeApiKey: string | undefined;
 };
 
 function readInt(name: string, fallback: number): number {
@@ -31,6 +32,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     // HA_URL is preferred; HA_BASE_URL kept as alias from the scaffold.
     haUrl: readOptional(env, "HA_URL", "HA_BASE_URL"),
     haToken: readOptional(env, "HA_TOKEN"),
+    goveeApiKey: readOptional(env, "GOVEE_API_KEY"),
   };
 }
 
@@ -48,4 +50,11 @@ export function requireHomeAssistant(config: AppConfig): { url: string; token: s
     );
   }
   return { url: config.haUrl, token: config.haToken };
+}
+
+export function requireGoveeApiKey(config: AppConfig): string {
+  if (!config.goveeApiKey) {
+    throw new Error("GOVEE_API_KEY is required for Govee light control");
+  }
+  return config.goveeApiKey;
 }

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it, beforeEach } from "node:test";
+import { createGoveeClient, type GoveeClient, type GoveeDevice } from "../src/clients/govee.js";
 import { createHomeAssistantClient } from "../src/clients/homeAssistant.js";
 import { classifyIntent, handleChat } from "../src/router/intentRouter.js";
 import {
@@ -7,6 +8,17 @@ import {
   parseLightCommand,
   parseReminderCommand,
 } from "../src/tools/index.js";
+
+const kitchenLight: GoveeDevice = {
+  sku: "H605C",
+  device: "AA:BB:CC:DD:EE:FF:00:11",
+  deviceName: "Kitchen Strip",
+  type: "devices.types.light",
+  capabilities: [
+    { type: "devices.capabilities.on_off", instance: "powerSwitch" },
+    { type: "devices.capabilities.range", instance: "brightness" },
+  ],
+};
 
 function mockHa(overrides?: {
   configured?: boolean;
@@ -39,12 +51,85 @@ function mockHa(overrides?: {
   };
 }
 
+function mockGovee(overrides?: {
+  configured?: boolean;
+  devices?: GoveeDevice[];
+  setPower?: GoveeClient["setPower"];
+  toggle?: GoveeClient["toggle"];
+  setBrightness?: GoveeClient["setBrightness"];
+}): GoveeClient {
+  const configured = overrides?.configured ?? true;
+  const devices = overrides?.devices ?? [kitchenLight];
+  return {
+    configured,
+    async listDevices() {
+      return devices;
+    },
+    async getDeviceState(device) {
+      return {
+        ...device,
+        deviceName: "deviceName" in device ? String(device.deviceName) : "Light",
+        capabilities: [
+          {
+            type: "devices.capabilities.on_off",
+            instance: "powerSwitch",
+            state: { value: 1 },
+          },
+        ],
+      };
+    },
+    async setPower(device, on) {
+      if (overrides?.setPower) return overrides.setPower(device, on);
+      return {
+        ok: true as const,
+        sku: device.sku,
+        device: device.device,
+        deviceName: device.deviceName,
+        action: on ? ("on" as const) : ("off" as const),
+      };
+    },
+    async toggle(device) {
+      if (overrides?.toggle) return overrides.toggle(device);
+      return {
+        ok: true as const,
+        sku: device.sku,
+        device: device.device,
+        deviceName: device.deviceName,
+        action: "off" as const,
+      };
+    },
+    async setBrightness(device, brightness) {
+      if (overrides?.setBrightness) return overrides.setBrightness(device, brightness);
+      return {
+        ok: true as const,
+        sku: device.sku,
+        device: device.device,
+        deviceName: device.deviceName,
+        action: "brightness" as const,
+        brightness,
+      };
+    },
+    async findLights(query) {
+      const name = query?.name?.toLowerCase();
+      const room = query?.room?.toLowerCase();
+      if (!name && !room) return devices;
+      return devices.filter((d) => {
+        const label = d.deviceName.toLowerCase();
+        if (name && label.includes(name)) return true;
+        if (room && label.includes(room)) return true;
+        return false;
+      });
+    },
+  };
+}
+
 describe("intent classification", () => {
   it("routes light phrases locally", () => {
     assert.equal(classifyIntent("turn on the lights"), "lights");
     assert.equal(classifyIntent("Lights off"), "lights");
     assert.equal(classifyIntent("turn off the bedroom lights"), "lights");
     assert.equal(classifyIntent("toggle the kitchen lights"), "lights");
+    assert.equal(classifyIntent("set bedroom lights to 40%"), "lights");
   });
 
   it("routes reminder phrases locally", () => {
@@ -72,6 +157,13 @@ describe("parsers", () => {
     assert.equal(cmd.entityId, "light.office");
   });
 
+  it("extracts brightness", () => {
+    const cmd = parseLightCommand("set bedroom lights to 40%");
+    assert.ok(cmd);
+    assert.equal(cmd.area, "bedroom");
+    assert.equal(cmd.brightness, 40);
+  });
+
   it("extracts reminder text and when hint", () => {
     const cmd = parseReminderCommand("remind me to stretch in 10 minutes");
     assert.ok(cmd);
@@ -85,18 +177,25 @@ describe("handleChat", () => {
     clearRemindersForTests();
   });
 
-  it("handles lights locally via HA without calling Groq", async () => {
+  it("handles lights locally via Govee without calling Groq", async () => {
     let groqCalled = false;
-    let lightCalled: { entityId: string; action: string } | undefined;
+    let powered: { name: string; on: boolean } | undefined;
     const result = await handleChat(
-      { message: "turn off the lights" },
+      { message: "turn off the kitchen lights" },
       {
-        ha: mockHa({
-          setLight: async (entityId, action) => {
-            lightCalled = { entityId, action };
-            return { ok: true, entityId, action, transport: "rest" };
+        govee: mockGovee({
+          setPower: async (device, on) => {
+            powered = { name: device.deviceName, on };
+            return {
+              ok: true,
+              sku: device.sku,
+              device: device.device,
+              deviceName: device.deviceName,
+              action: on ? "on" : "off",
+            };
           },
         }),
+        ha: mockHa({ configured: false }),
         groq: {
           async chat() {
             groqCalled = true;
@@ -109,15 +208,39 @@ describe("handleChat", () => {
     assert.equal(result.intent, "lights");
     assert.equal(result.source, "local");
     assert.equal(groqCalled, false);
-    assert.equal(lightCalled?.action, "off");
+    assert.equal(powered?.on, false);
+    assert.equal(powered?.name, "Kitchen Strip");
+    assert.equal(result.details?.backend, "govee");
     assert.equal(result.details?.stub, false);
-    assert.match(result.reply, /off/i);
+    assert.match(result.reply, /kitchen strip|govee/i);
   });
 
-  it("returns a clear error when lights are requested without HA config", async () => {
+  it("falls back to HA when Govee is not configured", async () => {
+    let lightCalled: { entityId: string; action: string } | undefined;
+    const result = await handleChat(
+      { message: "turn off the lights" },
+      {
+        govee: mockGovee({ configured: false }),
+        ha: mockHa({
+          setLight: async (entityId, action) => {
+            lightCalled = { entityId, action };
+            return { ok: true, entityId, action, transport: "rest" };
+          },
+        }),
+        groq: null,
+      },
+    );
+
+    assert.equal(result.intent, "lights");
+    assert.equal(result.details?.backend, "home_assistant");
+    assert.equal(lightCalled?.action, "off");
+  });
+
+  it("returns a clear error when lights are requested without Govee or HA", async () => {
     const result = await handleChat(
       { message: "turn on the lights" },
       {
+        govee: createGoveeClient(),
         ha: createHomeAssistantClient(),
         groq: null,
       },
@@ -125,13 +248,14 @@ describe("handleChat", () => {
 
     assert.equal(result.intent, "lights");
     assert.equal(result.source, "local");
-    assert.match(result.reply, /HA_URL and HA_TOKEN/);
+    assert.match(result.reply, /GOVEE_API_KEY/);
   });
 
   it("handles reminders without calling Groq", async () => {
     const result = await handleChat(
       { message: "remind me to water the plants" },
       {
+        govee: mockGovee({ configured: false }),
         ha: mockHa({ configured: false }),
         groq: null,
       },
@@ -142,16 +266,19 @@ describe("handleChat", () => {
     assert.match(result.reply, /water the plants/i);
   });
 
-  it("escalates unknown requests to Groq with HA tools when configured", async () => {
+  it("escalates unknown requests to Groq with Govee + HA tools when configured", async () => {
     let sawTools = false;
     const result = await handleChat(
       { message: "explain quantum foam briefly" },
       {
+        govee: mockGovee(),
         ha: mockHa(),
         groq: {
           async chat(message, options) {
             assert.match(message, /quantum foam/i);
-            assert.ok(options?.tools?.some((t) => t.function.name === "control_light"));
+            const names = options?.tools?.map((t) => t.function.name) ?? [];
+            assert.ok(names.includes("control_govee_light"));
+            assert.ok(names.includes("control_light"));
             sawTools = true;
             return "Tiny bark-sized answer from Groq.";
           },
@@ -169,6 +296,7 @@ describe("handleChat", () => {
     const result = await handleChat(
       { message: "write a haiku about biscuits" },
       {
+        govee: mockGovee({ configured: false }),
         ha: mockHa({ configured: false }),
         groq: null,
       },
