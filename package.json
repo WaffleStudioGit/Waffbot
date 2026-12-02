@@ -1,0 +1,30 @@
+{
+  "name": "waffbot",
+  "version": "0.1.0",
+  "description": "Clippy-style local assistant inspired by dog Waffles — easy intents locally, hard ones via Groq.",
+  "type": "module",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsx watch src/index.ts",
+    "start": "node dist/index.js",
+    "test": "tsx --test tests/intentRouter.test.ts",
+    "smoke": "tsx scripts/smoke.ts",
+    "typecheck": "tsc -p tsconfig.check.json --noEmit"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "waffbot",
+    "assistant",
+    "groq",
+    "homelab"
+  ],
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^22.15.29",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3"
+  }
+}

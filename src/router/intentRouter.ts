@@ -1,0 +1,87 @@
+import type { HomeAssistantClient } from "../clients/homeAssistant.js";
+import type { GroqClient } from "../clients/groq.js";
+import {
+  parseLightCommand,
+  parseReminderCommand,
+  runLightTool,
+  runReminderTool,
+} from "../tools/index.js";
+
+export type IntentName = "lights" | "reminders" | "unknown";
+export type ReplySource = "local" | "groq";
+
+export type ChatRequest = {
+  message: string;
+};
+
+export type ChatResponse = {
+  reply: string;
+  intent: IntentName;
+  source: ReplySource;
+  details?: Record<string, unknown>;
+};
+
+export type IntentRouterDeps = {
+  ha: HomeAssistantClient;
+  groq: GroqClient | null;
+};
+
+export function classifyIntent(message: string): IntentName {
+  if (parseLightCommand(message)) return "lights";
+  if (parseReminderCommand(message)) return "reminders";
+  return "unknown";
+}
+
+export async function handleChat(
+  request: ChatRequest,
+  deps: IntentRouterDeps,
+): Promise<ChatResponse> {
+  const message = request.message?.trim() ?? "";
+  if (!message) {
+    return {
+      reply: "Say something and I'll chase it — lights, reminders, or a harder ask for Groq.",
+      intent: "unknown",
+      source: "local",
+    };
+  }
+
+  const light = parseLightCommand(message);
+  if (light) {
+    const result = await runLightTool(light, deps.ha);
+    return {
+      reply: result.reply,
+      intent: "lights",
+      source: "local",
+      details: { action: result.action, entityId: result.entityId, stub: true },
+    };
+  }
+
+  const reminder = parseReminderCommand(message);
+  if (reminder) {
+    const result = await runReminderTool(reminder);
+    return {
+      reply: result.reply,
+      intent: "reminders",
+      source: "local",
+      details: { reminder: result.reminder, stub: true },
+    };
+  }
+
+  if (!deps.groq) {
+    return {
+      reply:
+        "That one's above my local tricks, and GROQ_API_KEY isn't set. Add a key to escalate hard asks.",
+      intent: "unknown",
+      source: "local",
+      details: { escalated: false, reason: "missing_groq_api_key" },
+    };
+  }
+
+  const reply = await deps.groq.chat(message);
+  return {
+    reply,
+    intent: "unknown",
+    source: "groq",
+    details: { escalated: true },
+  };
+}

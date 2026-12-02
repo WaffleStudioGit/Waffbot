@@ -1,0 +1,32 @@
+import { loadConfig } from "./config.js";
+import { createGroqClient } from "./clients/groq.js";
+import { createHomeAssistantClient } from "./clients/homeAssistant.js";
+import { createApp } from "./server/app.js";
+
+async function main(): Promise<void> {
+  const config = loadConfig();
+  const ha = createHomeAssistantClient({
+    baseUrl: config.haBaseUrl,
+    token: config.haToken,
+  });
+  const groq = config.groqApiKey
+    ? createGroqClient({ apiKey: config.groqApiKey, model: config.groqModel })
+    : null;
+
+  const server = createApp({ deps: { ha, groq } });
+
+  await new Promise<void>((resolve) => {
+    server.listen(config.port, config.host, () => resolve());
+  });
+
+  console.info(
+    `Waffbot listening on http://${config.host}:${config.port} (groq=${groq ? "enabled" : "disabled"})`,
+  );
+  console.info("POST /v1/chat  { \"message\": \"turn on the lights\" }");
+  console.info("GET  /health");
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
