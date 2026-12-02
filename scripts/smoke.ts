@@ -1,6 +1,7 @@
 /**
  * Smoke script: boots an ephemeral server, hits health + local intents,
- * and optionally Groq if GROQ_API_KEY is present.
+ * exercises Groq only when GROQ_API_KEY is set, and HA only when
+ * HA_URL + HA_TOKEN are set. Never invents credentials.
  */
 import { loadConfig } from "../src/config.js";
 import { createGroqClient } from "../src/clients/groq.js";
@@ -20,7 +21,7 @@ async function postJson(baseUrl: string, path: string, body: unknown) {
 async function main(): Promise<void> {
   const config = loadConfig();
   const ha = createHomeAssistantClient({
-    baseUrl: config.haBaseUrl,
+    url: config.haUrl,
     token: config.haToken,
   });
   const groq = config.groqApiKey
@@ -43,11 +44,41 @@ async function main(): Promise<void> {
     if (!health.ok) throw new Error(`health failed: ${health.status}`);
     console.info("✓ GET /health");
 
-    const lights = await postJson(baseUrl, "/v1/chat", { message: "turn on the lights" });
-    if (lights.status !== 200 || lights.json.source !== "local" || lights.json.intent !== "lights") {
-      throw new Error(`lights intent failed: ${JSON.stringify(lights)}`);
+    if (ha.configured) {
+      const ping = await ha.ping("rest");
+      if (!ping.ok) throw new Error("HA REST ping failed");
+      console.info("✓ Home Assistant REST ping", ping.message ?? "");
+
+      const lights = await postJson(baseUrl, "/v1/chat", {
+        message: "turn on the lights",
+      });
+      if (
+        lights.status !== 200 ||
+        lights.json.source !== "local" ||
+        lights.json.intent !== "lights"
+      ) {
+        throw new Error(`lights intent failed: ${JSON.stringify(lights)}`);
+      }
+      const details = lights.json.details as Record<string, unknown> | undefined;
+      if (details?.error) {
+        throw new Error(`lights HA call failed: ${JSON.stringify(lights)}`);
+      }
+      console.info("✓ local lights intent (live HA)", lights.json.reply);
+    } else {
+      console.info("• skipping live HA lights check (HA_URL/HA_TOKEN unset)");
+
+      // Still verify the router answers clearly when HA is missing.
+      const lights = await postJson(baseUrl, "/v1/chat", {
+        message: "turn on the lights",
+      });
+      if (lights.status !== 200 || lights.json.intent !== "lights") {
+        throw new Error(`lights missing-config path failed: ${JSON.stringify(lights)}`);
+      }
+      if (!String(lights.json.reply).includes("HA_URL")) {
+        throw new Error(`expected clear HA config error, got: ${JSON.stringify(lights)}`);
+      }
+      console.info("✓ lights path fails clearly without HA credentials");
     }
-    console.info("✓ local lights intent", lights.json.reply);
 
     const reminder = await postJson(baseUrl, "/api/command", {
       message: "remind me to check the oven in 20 minutes",

@@ -1,5 +1,6 @@
 import type { HomeAssistantClient } from "../clients/homeAssistant.js";
 import type { GroqClient } from "../clients/groq.js";
+import { groqHaTools } from "../tools/haTools.js";
 import {
   parseLightCommand,
   parseReminderCommand,
@@ -47,13 +48,33 @@ export async function handleChat(
 
   const light = parseLightCommand(message);
   if (light) {
-    const result = await runLightTool(light, deps.ha);
-    return {
-      reply: result.reply,
-      intent: "lights",
-      source: "local",
-      details: { action: result.action, entityId: result.entityId, stub: true },
-    };
+    try {
+      const result = await runLightTool(light, deps.ha);
+      return {
+        reply: result.reply,
+        intent: "lights",
+        source: "local",
+        details: {
+          action: result.action,
+          entityId: result.entityId,
+          stub: false,
+          transport: result.transport,
+        },
+      };
+    } catch (error) {
+      const errMessage = error instanceof Error ? error.message : String(error);
+      return {
+        reply: `Couldn't flip those lights: ${errMessage}`,
+        intent: "lights",
+        source: "local",
+        details: {
+          action: light.action,
+          entityId: light.entityId,
+          stub: false,
+          error: errMessage,
+        },
+      };
+    }
   }
 
   const reminder = parseReminderCommand(message);
@@ -77,11 +98,19 @@ export async function handleChat(
     };
   }
 
-  const reply = await deps.groq.chat(message);
+  const { tools, executeTool } = groqHaTools(deps.ha);
+  const reply = await deps.groq.chat(message, {
+    tools,
+    executeTool: tools.length > 0 ? executeTool : undefined,
+  });
+
   return {
     reply,
     intent: "unknown",
     source: "groq",
-    details: { escalated: true },
+    details: {
+      escalated: true,
+      toolsEnabled: tools.map((t) => t.function.name),
+    },
   };
 }

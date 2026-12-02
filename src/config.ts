@@ -3,7 +3,7 @@ export type AppConfig = {
   host: string;
   groqApiKey: string | undefined;
   groqModel: string;
-  haBaseUrl: string | undefined;
+  haUrl: string | undefined;
   haToken: string | undefined;
 };
 
@@ -14,13 +14,38 @@ function readInt(name: string, fallback: number): number {
   return Number.isFinite(value) ? value : fallback;
 }
 
+function readOptional(env: NodeJS.ProcessEnv, ...names: string[]): string | undefined {
+  for (const name of names) {
+    const value = env[name]?.trim();
+    if (value) return value;
+  }
+  return undefined;
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   return {
     port: readInt("PORT", 8787),
     host: env.HOST ?? "127.0.0.1",
-    groqApiKey: env.GROQ_API_KEY || undefined,
-    groqModel: env.GROQ_MODEL ?? "llama-3.3-70b-versatile",
-    haBaseUrl: env.HA_BASE_URL || undefined,
-    haToken: env.HA_TOKEN || undefined,
+    groqApiKey: readOptional(env, "GROQ_API_KEY"),
+    groqModel: env.GROQ_MODEL?.trim() || "llama-3.3-70b-versatile",
+    // HA_URL is preferred; HA_BASE_URL kept as alias from the scaffold.
+    haUrl: readOptional(env, "HA_URL", "HA_BASE_URL"),
+    haToken: readOptional(env, "HA_TOKEN"),
   };
+}
+
+export function requireGroqApiKey(config: AppConfig): string {
+  if (!config.groqApiKey) {
+    throw new Error("GROQ_API_KEY is required for the Groq chat/tool path");
+  }
+  return config.groqApiKey;
+}
+
+export function requireHomeAssistant(config: AppConfig): { url: string; token: string } {
+  if (!config.haUrl || !config.haToken) {
+    throw new Error(
+      "HA_URL and HA_TOKEN are required for Home Assistant light/service calls (HA_BASE_URL also accepted as an alias for HA_URL)",
+    );
+  }
+  return { url: config.haUrl, token: config.haToken };
 }

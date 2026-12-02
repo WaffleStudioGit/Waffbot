@@ -7,3 +7,9 @@ export {
   clearRemindersForTests,
 } from "./reminders.js";
 export type { ReminderCommand, ReminderToolResult } from "./reminders.js";
+export {
+  haLightToolDefinition,
+  createHaToolExecutor,
+  groqHaTools,
+  HA_LIGHT_TOOL_NAME,
+} from "./haTools.js";
