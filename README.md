@@ -1,0 +1,2 @@
+# Waffbot
+Custom ai assistant
