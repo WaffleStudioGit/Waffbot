@@ -1,6 +1,7 @@
+import type { GoveeClient } from "../clients/govee.js";
 import type { HomeAssistantClient } from "../clients/homeAssistant.js";
 import type { GroqClient } from "../clients/groq.js";
-import { groqHaTools } from "../tools/haTools.js";
+import { groqLightTools } from "../tools/lightTools.js";
 import {
   parseLightCommand,
   parseReminderCommand,
@@ -23,6 +24,7 @@ export type ChatResponse = {
 };
 
 export type IntentRouterDeps = {
+  govee: GoveeClient;
   ha: HomeAssistantClient;
   groq: GroqClient | null;
 };
@@ -49,7 +51,7 @@ export async function handleChat(
   const light = parseLightCommand(message);
   if (light) {
     try {
-      const result = await runLightTool(light, deps.ha);
+      const result = await runLightTool(light, { govee: deps.govee, ha: deps.ha });
       return {
         reply: result.reply,
         intent: "lights",
@@ -58,7 +60,10 @@ export async function handleChat(
           action: result.action,
           entityId: result.entityId,
           stub: false,
+          backend: result.backend,
           transport: result.transport,
+          devices: result.devices,
+          brightness: result.brightness,
         },
       };
     } catch (error) {
@@ -98,7 +103,7 @@ export async function handleChat(
     };
   }
 
-  const { tools, executeTool } = groqHaTools(deps.ha);
+  const { tools, executeTool } = groqLightTools({ govee: deps.govee, ha: deps.ha });
   const reply = await deps.groq.chat(message, {
     tools,
     executeTool: tools.length > 0 ? executeTool : undefined,
