@@ -7,3 +7,7 @@ dist/
 coverage/
 .vscode/
 .idea/
+clients/desktop/node_modules/
+clients/**/dist/
+clients/**/out/
+*.asar

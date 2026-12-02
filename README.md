@@ -7,14 +7,16 @@ Easy intents (lights, reminders) stay on a local always-on server. Hard or unkno
 ## Architecture
 
 ```
-Client ──POST /v1/chat──▶ Waffbot server
-                              │
-                              ├─ Intent router (keyword/pattern)
-                              │    ├─ lights     → Govee Open API (preferred) or HA
-                              │    └─ reminders  → in-memory stub
-                              │
-                              └─ unknown / hard → Groq chat + light tools
+Desktop / Quest clients ──POST /v1/chat──▶ Waffbot server
+                                              │
+                                              ├─ Intent router (keyword/pattern)
+                                              │    ├─ lights     → Govee Open API (preferred) or HA
+                                              │    └─ reminders  → in-memory stub
+                                              │
+                                              └─ unknown / hard → Groq chat + light tools
 ```
+
+Platform clients (Ubuntu, Windows, Meta Quest 3S) live under [`clients/`](clients/) — they only need the server URL; API keys stay on the server.
 
 - **Cloud brain:** Groq (`GROQ_API_KEY`, `GROQ_MODEL`) — not Cursor models, not xAI Grok.
 - **Local body first:** pattern router for easy lights/reminders.
@@ -56,7 +58,7 @@ cp .env.example .env
 | `GROQ_API_KEY` | for Groq path | — | Groq API bearer token (never commit) |
 | `GROQ_MODEL` | no | `llama-3.3-70b-versatile` | Groq chat/tool model id |
 | `PORT` | no | `8787` | HTTP listen port |
-| `HOST` | no | `127.0.0.1` | Bind address |
+| `HOST` | no | `127.0.0.1` | Bind address (`0.0.0.0` for Quest / LAN clients) |
 | `GOVEE_API_KEY` | for Govee lights | — | Govee Open API key (never commit) |
 | `HA_URL` | for HA lights / HA tools | — | Home Assistant base URL, e.g. `http://homeassistant.local:8123` |
 | `HA_TOKEN` | for HA lights / HA tools | — | Long-lived access token |
@@ -94,6 +96,16 @@ npm start
 ```
 
 Server listens on `http://127.0.0.1:8787` by default.
+
+## Clients (Ubuntu · Windows · Quest 3S)
+
+| Platform | Docs | Quick start |
+| --- | --- | --- |
+| Ubuntu + Windows | [`clients/desktop/README.md`](clients/desktop/README.md) | `cd clients/desktop && npm install && npm start` |
+| Meta Quest 3S | [`clients/quest/README.md`](clients/quest/README.md) | Set `HOST=0.0.0.0`, open `http://<pc-lan-ip>:8787/clients/quest/` in Quest Browser |
+| Overview | [`clients/README.md`](clients/README.md) | `npm run smoke:clients` |
+
+The HTTP server serves `clients/` at `/clients/…` and sends CORS headers so headset / browser UIs can call `/v1/chat`.
 
 ## HTTP API
 
@@ -139,10 +151,12 @@ Response shape:
 ```bash
 npm test
 npm run smoke
+npm run smoke:clients
 ```
 
 - Unit tests mock Govee, Home Assistant, and Groq (no live network).
 - `npm run smoke` always runs a **mocked lights checklist** (on / off / toggle), boots an ephemeral server for health + local routing, and **skips** live Groq/Govee/HA calls when credentials are unset.
+- `npm run smoke:clients` checks client files, CORS, static `/clients/…` hosting, and a reminder via the shared browser API helper.
 - Optional live smoke: set `GOVEE_API_KEY` and/or `HA_URL`+`HA_TOKEN` and/or `GROQ_API_KEY` in `.env`, then `npm run smoke`.
 
 ## Project layout
@@ -156,10 +170,12 @@ src/
   persona.ts               Waffbot voice
   router/intentRouter.ts   local vs Groq routing
   tools/                   lights (Govee/HA), reminders, Groq light tool defs
-  clients/                 Groq + Govee Open API + Home Assistant
-  server/app.ts            HTTP API
+  clients/                 Groq + Govee Open API + Home Assistant (server-side)
+  server/app.ts            HTTP API (+ CORS + /clients static)
+clients/                   Ubuntu/Windows Electron + Quest WebXR UIs
 tests/                     node:test suites (mocked)
 scripts/smoke.ts           checklist + e2e smoke (live gated on env)
+scripts/smoke-clients.ts   client packaging smoke
 ```
 
 ## License

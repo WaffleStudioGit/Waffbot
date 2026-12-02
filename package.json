@@ -10,6 +10,7 @@
     "start": "node dist/index.js",
     "test": "tsx --test tests/*.test.ts",
     "smoke": "tsx scripts/smoke.ts",
+    "smoke:clients": "tsx scripts/smoke-clients.ts",
     "typecheck": "tsc -p tsconfig.check.json --noEmit"
   },
   "engines": {
